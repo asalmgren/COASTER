@@ -67,6 +67,11 @@ REMORA.
      - ``2;4``
      - MPI rank counts swept by the parallel tests. ``2;4;6;8`` gives the full
        sweep.
+   * - ``ERF_REMORA_GPU_BACKEND``
+     - ``NONE``
+     - ``CUDA`` builds AMReX, ERF, REMORA, Kokkos and the driver for NVIDIA
+       GPUs; choose the GPU with ``CMAKE_CUDA_ARCHITECTURES``. No other backend
+       is wired up. See :ref:`sec:BuildingPerlmutterGPU`.
 
 The superbuild also sets several solver options so that the coupled build
 works without extra flags:
@@ -197,6 +202,36 @@ binary stops loading with an error such as
 Reconfigure and rebuild into a new directory named for what it contains,
 rather than reconfiguring the old one, which records what was run.
 
+.. _sec:BuildingPerlmutterGPU:
+
+GPU build
+^^^^^^^^^
+
+The GPU build uses the same environment and adds the CUDA backend. Build it
+in its own directory, from a login node with the default ``gpu`` module
+loaded (it provides ``cudatoolkit`` and the ``craype-accel-nvidia80`` target):
+
+.. code-block:: bash
+
+   source Submodules/ERF/Build/machines/perlmutter_erf.profile
+   module load cray-parallel-netcdf
+
+   cmake -S . -B build_gpu_a100 \
+     -DCMAKE_BUILD_TYPE=Release \
+     -DCMAKE_C_COMPILER=cc \
+     -DCMAKE_CXX_COMPILER=CC \
+     -DCMAKE_Fortran_COMPILER=ftn \
+     -DERF_ENABLE_NOAHMP=ON \
+     -DERF_REMORA_GPU_BACKEND=CUDA \
+     -DCMAKE_CUDA_ARCHITECTURES=80
+   cmake --build build_gpu_a100 -j16
+
+* ``ERF_REMORA_GPU_BACKEND=CUDA`` switches AMReX, ERF, REMORA, Kokkos and the
+  driver to CUDA together; ``80`` is the compute capability of Perlmutter's
+  A100s.
+* Keep the CPU and GPU builds in separate directories, so each records which
+  backend produced the runs made with it.
+
 Converting REMORA input files
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
@@ -219,3 +254,26 @@ Running on Perlmutter
 
 See :ref:`ExampleProblems` for what each OCCAMS deck covers, and
 ``Exec/OCCAMS/run_occams.sh`` for per-case runs and rank overrides.
+
+On GPU nodes, run one MPI rank per GPU, four per node. GPU jobs are charged
+to the account's GPU allocation, whose name ends in ``_g``:
+
+.. code-block:: bash
+
+   salloc -N 4 --constraint gpu --gpus-per-node 4 -A <account>_g -t 01:00:00 --qos interactive
+   cd Exec/OCCAMS
+   srun -n 16 --ntasks-per-node 4 --gpus-per-task 1 --gpu-bind none \
+     ../../build_gpu_a100/coaster inputs_OCCAMS_maximal_1day amrex.use_gpu_aware_mpi=1
+
+``run_occams.sh`` passes only ``-N`` and ``-n`` to ``srun``, so call ``srun``
+directly as above for GPU runs. Notes:
+
+* ``amrex.use_gpu_aware_mpi=1`` sends halo exchanges straight from device
+  memory; it needs ``MPICH_GPU_SUPPORT_ENABLED=1``, which the ``gpu`` module
+  sets.
+* If ranks hang at start-up on ``GTL cuIpcOpenMemHandle: invalid argument``,
+  set ``export MPICH_GPU_IPC_ENABLED=0``. The CUDA build of the parallel tests
+  needs it.
+* Floating-point exceptions are not trapped on the GPU, so
+  ``amrex.fpe_trap_*`` has no effect on device code there; see
+  :ref:`Diagnostics` for the checks that run instead.
