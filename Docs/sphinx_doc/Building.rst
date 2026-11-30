@@ -159,10 +159,15 @@ Environment:
    source Submodules/ERF/Build/machines/perlmutter_erf.profile
    module load cray-parallel-netcdf
 
-The profile loads ``gcc-native``, ``cmake``, ``cudatoolkit``,
-``cray-hdf5-parallel``, ``cray-netcdf-hdf5parallel`` and ``cray-libsci``. It
-leaves ``cray-parallel-netcdf`` out, which is why that module is loaded
-separately; without it, REMORA's PNetCDF reads do not link.
+The profile loads ``cmake``, ``cray-hdf5-parallel``,
+``cray-netcdf-hdf5parallel/4.9.2.3`` and ``cray-libsci`` on top of the default
+modules, which supply the compiler, ``cray-mpich`` and, on a login node with
+the default ``gpu`` module, ``cudatoolkit``. It keeps the default
+``cudatoolkit`` and ``cray-mpich`` because MPI's GPU transport library has to
+match the CUDA runtime that Kokkos builds against; the NetCDF version is the
+first one built against the ``cray-mpich`` 9.1 library name. It leaves
+``cray-parallel-netcdf`` out, which is why that module is loaded separately;
+without it, REMORA's PNetCDF reads do not link.
 
 Configure and build:
 
