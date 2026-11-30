@@ -46,6 +46,8 @@ remora.time_ref = 20200101
 remora.sum_interval = 1
 remora.v            = 0
 
+remora.file_min_digits = 6
+
 remora.check_file = occams_remora_chk
 remora.check_int  = 28800
 

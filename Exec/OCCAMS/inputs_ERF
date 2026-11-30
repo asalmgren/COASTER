@@ -129,6 +129,8 @@ amr.v            = 1
 # Requires erf.v=1 and substepping active, both true above.
 erf.substepping_diag = 1
 
+erf.file_name_digits = 6
+
 erf.check_file = occams_erf_chk
 erf.check_int  = 8640
 
